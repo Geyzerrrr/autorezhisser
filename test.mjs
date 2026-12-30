@@ -1,0 +1,50 @@
+// Run with node test.mjs, no network access or credentials needed.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+const script=html.split('<script>\n').at(-1).split('</script>')[0];
+const elements={};
+const fake=()=>({style:{},addEventListener(){},close(){},showModal(){},scrollIntoView(){},value:'',reportValidity(){return true}});
+const document={getElementById:id=>elements[id]??=fake(),querySelector:fake,querySelectorAll:()=>[],addEventListener(){}};
+const window={scrollTo(){},puter:{auth:{isSignedIn:()=>true},ai:{}}};
+const db=new Map();
+const localStorage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+const tests=String.raw`
+(async()=>{
+  $('count').value='3';$('about').value='Канал про городские легенды';$('seconds').value='25–30 секунд';$('genre').value='Мистика';$('trends').checked=true;
+  project=collect();assert.equal(project.n,3);
+  const concept={title:'Письмо',genre:'Мистика',hook:'Шорох',plot:'Письмо приходит раньше отправки.'};
+  const response=JSON.stringify({ideas:[concept,concept,concept],basis:'Гипотеза',sources:[{url:'javascript:bad()'},{url:'https://example.com/'}]});
+  assert.equal(parseIdeas(response).sources.length,1);
+  assert.throws(()=>parseIdeas('{}'));
+  assert.throws(()=>validate(sample,4));
+  assert.throws(()=>validate(sample.replace('2 серия.','1 серия.'),3));
+  validate(sample,3);assert.equal(parts(sample).length,3);
+  assert.match(manual(project),/Никакой раскадровки/);
+  assert.match(esc('<script>'),/&lt;script&gt;/);
+  let calls=[];
+  window.puter.ai.chat=async(input,options)=>{
+    calls.push({input,options});
+    const content=[response,sample,'2 серия. Новое название\n\nВера слышит за дверцей скрип тормозов. С ладони исчезает монета.'][calls.length-1];
+    return {message:{content}};
+  };
+  project.images=['data:image/png;base64,AAAA'];
+  activeJob={type:'ideas'};await run();
+  assert.equal(calls[0].options.tools[0].type,'web_search');
+  assert.equal(calls[0].input[0].content[1].type,'image_url');
+  assert.equal(pitches.ideas.length,3);
+  activeJob={type:'write',i:1};await run();
+  assert.equal(all()[0].text,sample);assert.equal(calls[1].options.tools,undefined);
+  activeJob={type:'rewrite',episode:parts(sample)[1],note:'Укороти серию'};await run();
+  assert.equal(parts(activeJob.revised)[2].body,parts(sample)[2].body);
+  assert.equal(parts(activeJob.revised)[0].body,parts(sample)[0].body);
+  assert.equal(current.text,sample);
+  state.mode='Один ролик';state.goal='Продажи';sync();
+  assert.equal(collect(),undefined);
+  $('product').value='Кашпо';project=collect();assert.equal(project.n,1);
+  assert.match(manual(project),/Один самостоятельный ролик/);
+  console.log('OK: prompts, parsing, three simulated AI requests, editing, local storage, form validation.');
+})();
+`;
+await runInNewContext(script+'\n'+tests,{document,window,localStorage,URL,assert,setTimeout,clearTimeout,console});
